@@ -1,0 +1,201 @@
+{
+  "schemaVersion": "1.0",
+  "defaults": {
+    "vCpu": 2,
+    "memoryGB": 8,
+    "diskFormat": "Thin",
+    "powerOnAfterBuild": true,
+    "notesPrefix": "Built via VMware Server Builder"
+  },
+  "vCenters": [
+    {
+      "name": "vcenter-prod.domain.local",
+      "label": "Production vCenter (vcenter-prod)",
+      "clusters": [
+        "Prod-Cluster-01",
+        "Prod-Cluster-02"
+      ],
+      "datastores": [
+        "vsanDatastore-Prod",
+        "VMFS-Tier1-LUN01",
+        "VMFS-Tier2-LUN02"
+      ],
+      "folders": [
+        "Production/Windows",
+        "Production/Linux",
+        "Production/AppServers",
+        "Production/Database"
+      ],
+      "portGroups": [
+        {
+          "name": "PG-Prod-Servers-VLAN100",
+          "label": "Prod Servers (VLAN 100)",
+          "subnet": "10.10.100.0/24",
+          "gateway": "10.10.100.1",
+          "dnsServers": ["10.10.10.10", "10.10.10.11"]
+        },
+        {
+          "name": "PG-Prod-App-VLAN110",
+          "label": "Prod App Tier (VLAN 110)",
+          "subnet": "10.10.110.0/24",
+          "gateway": "10.10.110.1",
+          "dnsServers": ["10.10.10.10", "10.10.10.11"]
+        },
+        {
+          "name": "PG-Prod-DMZ-VLAN200",
+          "label": "Prod DMZ (VLAN 200)",
+          "subnet": "10.10.200.0/24",
+          "gateway": "10.10.200.1",
+          "dnsServers": ["10.10.200.10"]
+        }
+      ]
+    },
+    {
+      "name": "vcenter-nonprod.domain.local",
+      "label": "Non-Prod / Lab vCenter (vcenter-nonprod)",
+      "clusters": [
+        "DevTest-Cluster-01"
+      ],
+      "datastores": [
+        "VMFS-DevTest-01",
+        "NFS-Lab-01"
+      ],
+      "folders": [
+        "NonProd/Dev",
+        "NonProd/QA",
+        "NonProd/Sandbox"
+      ],
+      "portGroups": [
+        {
+          "name": "PG-Dev-VLAN300",
+          "label": "Dev Network (VLAN 300)",
+          "subnet": "10.20.30.0/24",
+          "gateway": "10.20.30.1",
+          "dnsServers": ["10.20.10.10", "10.20.10.11"]
+        },
+        {
+          "name": "PG-QA-VLAN310",
+          "label": "QA Network (VLAN 310)",
+          "subnet": "10.20.31.0/24",
+          "gateway": "10.20.31.1",
+          "dnsServers": ["10.20.10.10", "10.20.10.11"]
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "name": "TMPL-Win2022-Std",
+      "label": "Windows Server 2022 Standard",
+      "osType": "Windows",
+      "defaultCustomizationSpec": "CUST-Win2022-Domain",
+      "minCpu": 2,
+      "minMemoryGB": 4,
+      "defaultExtraDiskGB": 0
+    },
+    {
+      "name": "TMPL-Win2025-Std",
+      "label": "Windows Server 2025 Standard",
+      "osType": "Windows",
+      "defaultCustomizationSpec": "CUST-Win2025-Domain",
+      "minCpu": 2,
+      "minMemoryGB": 4,
+      "defaultExtraDiskGB": 0
+    },
+    {
+      "name": "TMPL-RHEL9-Base",
+      "label": "RHEL 9 Base",
+      "osType": "Linux",
+      "defaultCustomizationSpec": "CUST-Linux-Static",
+      "minCpu": 2,
+      "minMemoryGB": 4,
+      "defaultExtraDiskGB": 0
+    },
+    {
+      "name": "TMPL-Ubuntu2404-Base",
+      "label": "Ubuntu 24.04 LTS Base",
+      "osType": "Linux",
+      "defaultCustomizationSpec": "CUST-Linux-Static",
+      "minCpu": 2,
+      "minMemoryGB": 2,
+      "defaultExtraDiskGB": 0
+    }
+  ],
+  "customizationSpecs": [
+    {
+      "name": "CUST-Win2022-Domain",
+      "label": "Windows 2022 - AD Domain Join",
+      "osType": "Windows"
+    },
+    {
+      "name": "CUST-Win2025-Domain",
+      "label": "Windows 2025 - AD Domain Join",
+      "osType": "Windows"
+    },
+    {
+      "name": "CUST-Win-Workgroup",
+      "label": "Windows - Workgroup (DMZ / Standalone)",
+      "osType": "Windows"
+    },
+    {
+      "name": "CUST-Linux-Static",
+      "label": "Linux - Static IP & Hostname",
+      "osType": "Linux"
+    }
+  ],
+  "tagCategories": {
+    "backup": {
+      "categoryName": "Backup-Policy",
+      "required": true,
+      "tags": [
+        {
+          "name": "Backup-Tier1-Gold",
+          "label": "Tier 1 Gold (4hr RPO / 30d + Immutable)"
+        },
+        {
+          "name": "Backup-Tier2-Silver",
+          "label": "Tier 2 Silver (Daily / 14d Retention)"
+        },
+        {
+          "name": "Backup-Tier3-Bronze",
+          "label": "Tier 3 Bronze (Weekly / 7d Retention)"
+        },
+        {
+          "name": "Backup-None",
+          "label": "No Backup (Ephemeral / Lab Only)"
+        }
+      ]
+    },
+    "environment": {
+      "categoryName": "Environment",
+      "required": true,
+      "tags": [
+        { "name": "Prod", "label": "Production" },
+        { "name": "QA", "label": "QA / Staging" },
+        { "name": "Dev", "label": "Development" },
+        { "name": "Lab", "label": "Lab / Sandbox" }
+      ]
+    },
+    "criticality": {
+      "categoryName": "Criticality",
+      "required": false,
+      "tags": [
+        { "name": "Mission-Critical", "label": "Mission Critical" },
+        { "name": "Business-Essential", "label": "Business Essential" },
+        { "name": "Non-Critical", "label": "Non-Critical" }
+      ]
+    }
+  },
+  "sizingPresets": [
+    { "label": "Small (2 vCPU / 4 GB RAM)", "vCpu": 2, "memoryGB": 4 },
+    { "label": "Medium (4 vCPU / 8 GB RAM)", "vCpu": 4, "memoryGB": 8 },
+    { "label": "Large (8 vCPU / 16 GB RAM)", "vCpu": 8, "memoryGB": 16 },
+    { "label": "XLarge (16 vCPU / 32 GB RAM)", "vCpu": 16, "memoryGB": 32 },
+    { "label": "Custom", "vCpu": null, "memoryGB": null }
+  ],
+  "diskFormats": [
+    "Thin",
+    "Thick",
+    "EagerZeroedThick"
+  ]
+}

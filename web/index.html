@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VMware New Server Builder</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">vSphere</span>
+        <div>
+          <h1>VMware New Server Builder</h1>
+          <p class="subtitle">Template + Guest Customization + Backup Tagging CSV Generator</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="configStatus" class="status-pill status-loading">Loading config...</span>
+        <label class="btn btn-secondary file-btn" title="Load a local vmware-config.json file">
+          Load JSON Config
+          <input type="file" id="configFileInput" accept=".json,application/json" hidden />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBanner" class="alert hidden" role="alert"></div>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>1. Server Specification</h2>
+        <span class="hint">Fields marked <span class="req">*</span> are required</span>
+      </div>
+
+      <form id="vmForm" novalidate>
+        <div class="form-grid">
+          <!-- Identity & Placement -->
+          <div class="form-group">
+            <label for="vmName">VM Name <span class="req">*</span></label>
+            <input type="text" id="vmName" placeholder="e.g. SRV-APP-01" maxlength="80" required />
+          </div>
+
+          <div class="form-group">
+            <label for="vCenter">vCenter Server <span class="req">*</span></label>
+            <select id="vCenter" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="cluster">Cluster <span class="req">*</span></label>
+            <select id="cluster" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="datastore">Datastore <span class="req">*</span></label>
+            <select id="datastore" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="folder">VM Folder</label>
+            <select id="folder"></select>
+          </div>
+
+          <!-- Template & Customization -->
+          <div class="form-group">
+            <label for="template">VM Template <span class="req">*</span></label>
+            <select id="template" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="customizationSpec">OS Customization Spec</label>
+            <select id="customizationSpec"></select>
+          </div>
+
+          <!-- Compute & Storage -->
+          <div class="form-group">
+            <label for="sizingPreset">Sizing Preset</label>
+            <select id="sizingPreset"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="vCpu">vCPU <span class="req">*</span></label>
+            <input type="number" id="vCpu" min="1" max="128" value="2" required />
+          </div>
+
+          <div class="form-group">
+            <label for="memoryGB">Memory (GB) <span class="req">*</span></label>
+            <input type="number" id="memoryGB" min="1" max="2048" value="8" required />
+          </div>
+
+          <div class="form-group">
+            <label for="diskFormat">Disk Format</label>
+            <select id="diskFormat"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="extraDiskGB">Extra Data Disk (GB)</label>
+            <input type="number" id="extraDiskGB" min="0" max="65536" value="0" />
+          </div>
+
+          <!-- Networking -->
+          <div class="form-group">
+            <label for="portGroup">Port Group <span class="req">*</span></label>
+            <select id="portGroup" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="ipAddress">IP Address (blank or DHCP)</label>
+            <input type="text" id="ipAddress" placeholder="e.g. 10.10.100.50 or DHCP" />
+          </div>
+
+          <div class="form-group">
+            <label for="subnetMask">Subnet Mask / CIDR</label>
+            <input type="text" id="subnetMask" placeholder="e.g. 255.255.255.0 or /24" />
+          </div>
+
+          <div class="form-group">
+            <label for="gateway">Default Gateway</label>
+            <input type="text" id="gateway" placeholder="e.g. 10.10.100.1" />
+          </div>
+
+          <div class="form-group">
+            <label for="dns">DNS Servers (semicolon-separated)</label>
+            <input type="text" id="dns" placeholder="e.g. 10.10.10.10;10.10.10.11" />
+          </div>
+
+          <!-- Tags -->
+          <div class="form-group">
+            <label for="backupTag">Backup Policy Tag <span id="backupReqMark" class="req">*</span></label>
+            <select id="backupTag"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="environmentTag">Environment Tag <span id="envReqMark" class="req">*</span></label>
+            <select id="environmentTag"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="criticalityTag">Criticality Tag</label>
+            <select id="criticalityTag"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="powerOn">Power On After Build</label>
+            <select id="powerOn">
+              <option value="true" selected>Yes (Power On)</option>
+              <option value="false">No (Leave Powered Off)</option>
+            </select>
+          </div>
+
+          <div class="form-group form-group-wide">
+            <label for="notes">VM Notes / Ticket Reference</label>
+            <input type="text" id="notes" placeholder="e.g. CHG0012345 - App Server" />
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="addBtn" class="btn btn-primary">+ Add VM to Build Queue</button>
+          <button type="button" id="resetBtn" class="btn btn-secondary">Reset Form</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>2. Build Queue (<span id="queueCount">0</span>)</h2>
+        <div class="queue-actions">
+          <button type="button" id="clearQueueBtn" class="btn btn-danger-outline" disabled>Clear Queue</button>
+          <button type="button" id="previewCsvBtn" class="btn btn-secondary" disabled>Preview CSV</button>
+          <button type="button" id="downloadCsvBtn" class="btn btn-primary" disabled>Download CSV</button>
+          <button type="button" id="sendToQueueBtn" class="btn btn-success hidden" disabled>Save to Scheduled Queue</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="queueTable">
+          <thead>
+            <tr>
+              <th>VM Name</th>
+              <th>vCenter / Cluster</th>
+              <th>Template &amp; Spec</th>
+              <th>Sizing</th>
+              <th>Network &amp; IP</th>
+              <th>Backup / Env Tags</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="queueBody">
+            <tr class="empty-row">
+              <td colspan="7">No VMs queued yet. Fill out the form above and click <strong>+ Add VM to Build Queue</strong>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="csvPreviewCard" class="card hidden">
+      <div class="card-header">
+        <h2>CSV Preview</h2>
+        <button type="button" id="closePreviewBtn" class="btn btn-secondary">Close</button>
+      </div>
+      <pre id="csvPreviewText" class="csv-preview"></pre>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

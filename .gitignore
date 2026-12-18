@@ -1,0 +1,11 @@
+# Runtime directories
+logs/
+queue/
+processed/
+failed/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+*.tmp
