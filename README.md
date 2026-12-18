@@ -2,6 +2,18 @@
 
 A PowerCLI + Web UI automation toolkit for provisioning one or multiple VMware vSphere VMs from **VM Templates** and **OS Customization Specs**, with **vSphere Backup & Metadata Tagging**, driven by a static JSON configuration and a Scheduled Task CSV queue.
 
+## Web Interface
+
+### Server Specification Form
+Dropdowns are dynamically populated from `config/vmware-config.json` (vCenter, Cluster, Datastore, Folder, Template, OS Customization Spec, Port Group, and required Backup/Environment/Criticality tags).
+
+![Server Specification Form](docs/images/web-ui-form.png)
+
+### Multi-VM Build Queue & CSV Preview
+Queue one or multiple VMs (using **Clone +1** to auto-increment hostnames and IP addresses), preview the generated CSV, download it, or click **Save to Scheduled Queue** to drop it directly into `queue/` for the Scheduled Task.
+
+![Build Queue and CSV Preview](docs/images/web-ui-queue-csv.png)
+
 ## Architecture
 
 1. **Static Configuration (`config/vmware-config.json`)**
