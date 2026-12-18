@@ -17,15 +17,17 @@ Queue one or multiple VMs (using **Clone +1** to auto-increment hostnames and IP
 ## Architecture
 
 1. **Static Configuration (`config/vmware-config.json`)**
-   Defines vCenters, Clusters, Datastores, Folders, Port Groups (with default subnet/gateway/DNS), VM Templates, OS Customization Specs, Sizing Presets, and required vSphere Tag Categories (`Backup-Policy`, `Environment`, `Criticality`).
+   Defines vCenters, Clusters, Datastores, Folders, Port Groups (with default subnet/gateway/DNS), VM Templates, OS Customization Specs, Sizing Presets, required vSphere Tag Categories (`Backup-Policy`, `Environment`, `Criticality`), shared `paths` (e.g., UNC share `\\fileserver\vmware-builder\queue`), and `notifications` (Windows Event Log, Webhook, SMTP Email).
 2. **Web Interface (`web/` + `Start-ServerBuilderWeb.ps1`)**
-   Reads `config/vmware-config.json` to populate cascading dropdowns, validates one or multiple VM build requests (with a **Clone +1** helper for rapid multi-VM entry), and either downloads a CSV or saves it directly into `queue/`.
+   Reads `config/vmware-config.json` to populate cascading dropdowns, validates one or multiple VM build requests (with a **Clone +1** helper for rapid multi-VM entry), and either downloads a uniquely named CSV (`vm-build-YYYYMMDD-HHmmss-<uuid8>.csv`) or atomically writes it via `.tmp` directly into the configured shared `queueDirectory`.
 3. **PowerCLI Builder (`Invoke-VmServerBuilder.ps1`)**
-   Processes a single `-CsvPath` or all CSVs in `queue/`. For each VM row:
-   - Validates target vCenter inventory, template, customization spec, port group, and tags.
+   Processes a single `-CsvPath` or all CSVs in the configured shared `queueDirectory`:
+   - Acquires `.vmbuilder.lock` so overlapping scheduled runs never collide.
+   - Always processes and archives the **latest** CSV file completely (`LastWriteTime -Descending`) before moving to the next CSV.
+   - Runs pre-flight validation (required columns, duplicate VM names, IPv4/CIDR syntax, required tags, and datastore free-space threshold) before touching vCenter.
    - Clones the OS Customization Spec into a temporary non-persistent spec when static IP settings are specified (so master specs are never mutated).
    - Deploys the VM (`New-VM`), configures vCPU/RAM/Notes (`Set-VM`), assigns the Port Group (`Set-NetworkAdapter`), adds any extra data disk (`New-HardDisk`), applies vSphere Tags (`New-TagAssignment`), and optionally powers on the VM (`Start-VM`).
-   - Archives processed CSVs and per-run results reports to `processed/` or `failed/`, with logs in `logs/`.
+   - Archives processed CSVs and per-run results reports to `processed/` or `failed/`, logs to `logs/`, and sends failure notifications via Windows Event Log, Webhook, or SMTP Email if any error occurs.
 4. **Scheduled Task (`Register-VmBuilderScheduledTask.ps1`)**
    Registers a Windows Scheduled Task that runs `Invoke-VmServerBuilder.ps1 -Unattended` on a recurring interval.
 

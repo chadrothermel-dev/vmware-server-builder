@@ -30,6 +30,9 @@ param(
     [string]$BindAddress = 'localhost',
 
     [Parameter(Mandatory = $false)]
+    [string]$QueueDirectory,
+
+    [Parameter(Mandatory = $false)]
     [switch]$OpenBrowser
 )
 
@@ -38,10 +41,20 @@ $ErrorActionPreference = 'Stop'
 
 $webRoot = Join-Path $PSScriptRoot 'web'
 $configFile = Join-Path $PSScriptRoot 'config\vmware-config.json'
-$queueDir = Join-Path $PSScriptRoot 'queue'
 
 if (-not (Test-Path -Path $webRoot)) { throw "Web root not found: $webRoot" }
 if (-not (Test-Path -Path $configFile)) { throw "Config file not found: $configFile" }
+
+$configData = Get-Content -Path $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
+if ([string]::IsNullOrWhiteSpace($QueueDirectory)) {
+    $configuredQueue = if ($configData.paths -and $configData.paths.queueDirectory) { $configData.paths.queueDirectory } else { './queue' }
+    if ([System.IO.Path]::IsPathRooted($configuredQueue)) {
+        $QueueDirectory = $configuredQueue
+    } else {
+        $QueueDirectory = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot $configuredQueue))
+    }
+}
+$queueDir = $QueueDirectory
 if (-not (Test-Path -Path $queueDir)) { $null = New-Item -Path $queueDir -ItemType Directory -Force }
 
 $mimeTypes = @{
@@ -107,16 +120,24 @@ try {
                     continue
                 }
 
-                $rawName = if ($payload.filename) { [System.IO.Path]::GetFileName($payload.filename) } else { "vm-build-$(Get-Date -Format 'yyyyMMdd-HHmmss').csv" }
+                $rawName = if ($payload.filename) { [System.IO.Path]::GetFileName($payload.filename) } else { "vm-build-$(Get-Date -Format 'yyyyMMdd-HHmmss')" }
                 $safeName = ($rawName -replace '[^a-zA-Z0-9._-]', '_')
-                if (-not $safeName.EndsWith('.csv', [System.StringComparison]::OrdinalIgnoreCase)) {
-                    $safeName += '.csv'
+                $baseName = [System.IO.Path]::GetFileNameWithoutExtension($safeName)
+                $uniqueSuffix = [guid]::NewGuid().ToString('N').Substring(0, 8)
+                $finalName = if ($baseName -match '-[0-9a-f]{8}$') { "$baseName.csv" } else { "$baseName-$uniqueSuffix.csv" }
+                $targetPath = Join-Path $queueDir $finalName
+                while (Test-Path -Path $targetPath) {
+                    $uniqueSuffix = [guid]::NewGuid().ToString('N').Substring(0, 8)
+                    $finalName = "$baseName-$uniqueSuffix.csv"
+                    $targetPath = Join-Path $queueDir $finalName
                 }
 
-                $targetPath = Join-Path $queueDir $safeName
-                [System.IO.File]::WriteAllText($targetPath, $payload.csv, [System.Text.UTF8Encoding]::new($false))
+                # Write atomically via .tmp file so the Scheduled Task never reads a partial CSV
+                $tempPath = "$targetPath.tmp"
+                [System.IO.File]::WriteAllText($tempPath, $payload.csv, [System.Text.UTF8Encoding]::new($false))
+                Move-Item -Path $tempPath -Destination $targetPath -Force
 
-                $okJson = (@{ status = 'queued'; filename = $safeName; path = $targetPath } | ConvertTo-Json -Compress)
+                $okJson = (@{ status = 'queued'; filename = $finalName; path = $targetPath } | ConvertTo-Json -Compress)
                 $okBytes = [System.Text.Encoding]::UTF8.GetBytes($okJson)
                 Send-HttpResponse -Response $response -StatusCode 200 -ContentType 'application/json; charset=utf-8' -BodyBytes $okBytes
                 Write-Output "[$(Get-Date -Format 'HH:mm:ss')] Queued CSV: $targetPath"

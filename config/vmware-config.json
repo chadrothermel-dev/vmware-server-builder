@@ -1,5 +1,28 @@
 {
-  "schemaVersion": "1.0",
+  "schemaVersion": "1.1",
+  "paths": {
+    "queueDirectory": "./queue",
+    "processedDirectory": "./processed",
+    "failedDirectory": "./failed",
+    "logDirectory": "./logs",
+    "minDatastoreFreeGB": 20
+  },
+  "notifications": {
+    "notifyOnFailure": true,
+    "writeWindowsEventLog": true,
+    "webhook": {
+      "enabled": false,
+      "url": "https://outlook.office.com/webhook/REPLACE_ME"
+    },
+    "email": {
+      "enabled": false,
+      "smtpServer": "smtp.domain.local",
+      "port": 25,
+      "useSsl": false,
+      "from": "vmbuilder@domain.local",
+      "to": ["infra-alerts@domain.local"]
+    }
+  },
   "defaults": {
     "vCpu": 2,
     "memoryGB": 8,

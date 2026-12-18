@@ -345,7 +345,10 @@
   function getTimestampFilename() {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
-    return `vm-build-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.csv`;
+    const rand = (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID().replaceAll('-', '').slice(0, 8)
+      : Math.random().toString(16).slice(2, 10);
+    return `vm-build-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}-${rand}.csv`;
   }
 
   async function init() {

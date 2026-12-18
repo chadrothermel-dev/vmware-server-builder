@@ -18,6 +18,8 @@ Describe 'VMware Server Builder Configuration & Assets' {
         $config.customizationSpecs.Count | Should -BeGreaterThan 0
         $config.tagCategories.backup.categoryName | Should -Not -BeNullOrEmpty
         $config.tagCategories.backup.tags.Count | Should -BeGreaterThan 0
+        $config.paths.queueDirectory | Should -Not -BeNullOrEmpty
+        $config.notifications | Should -Not -BeNullOrEmpty
     }
 
     It 'Has a valid sample-build.csv with all required columns' {
